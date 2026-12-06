@@ -1,0 +1,10 @@
+{
+  "routes": [
+    { "path": "/", "title": "Overview · Viraly tics" },
+    { "path": "/videos", "title": "My videos · Viraly tics" },
+    { "path": "/insights", "title": "Insights · Viraly tics" },
+    { "path": "/creator", "title": "Creator profile · Viraly tics" },
+    { "path": "/settings", "title": "Settings · Viraly tics" },
+    { "path": "/admin", "title": "Admin · Viraly tics" }
+  ]
+}
