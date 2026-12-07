@@ -11,6 +11,10 @@ import { serveStatic, setupVite } from "./vite";
 
 async function startServer() {
   const app = express();
+  
+  // 🚨 دا کرښه د Railway پروکسي لپاره اړینه ده ترڅو کوکیز (Cookies) سم کار وکړي
+  app.set("trust proxy", 1);
+  
   const server = createServer(app);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
