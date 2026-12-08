@@ -2,11 +2,11 @@ import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, analyticsProcedure, adminProcedure } from "./_core/trpc";
-import { isOwnerOpenId } from "./_core/owner";
+import { isOwnerUser } from "./_core/owner";
 import { hasAnalyticsAccess } from "./_core/subscription";
 import { disconnectTikTok, getTikTokConnection, getTikTokProfile, getTikTokVideos } from "./_core/tiktok";
 import { getDb } from "./db";
-import { cryptoWallets, paymentMethods, paymentRequests, subscriptionPlans, users } from "../drizzle/schema";
+import { cryptoWallets, paymentMethods, paymentRequests, subscriptionPlans, tiktokConnections, users } from "../drizzle/schema";
 import { and, count, desc, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -37,7 +37,7 @@ export const appRouter = router({
     // It never returns OWNER_OPEN_ID or any other user's identity.
     identity: protectedProcedure.query(({ ctx }) => ({
       openId: ctx.user.openId,
-      isOwner: isOwnerOpenId(ctx.user.openId),
+      isOwner: isOwnerUser(ctx.user),
     })),
     logout: protectedProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
@@ -168,8 +168,15 @@ export const appRouter = router({
       const db = requireDb(await getDb());
       const [total] = await db.select({ value: count() }).from(users);
       const [pending] = await db.select({ value: count() }).from(paymentRequests).where(eq(paymentRequests.status, "pending"));
+      let tiktokConnectionsTotal = 0;
+      try {
+        const [connected] = await db.select({ value: count() }).from(tiktokConnections);
+        tiktokConnectionsTotal = connected?.value ?? 0;
+      } catch {
+        // Older deployments may not have applied the TikTok connection migration yet.
+      }
       const recent = await db.select({ id: users.id, name: users.name, email: users.email, plan: users.plan, planStatus: users.planStatus, createdAt: users.createdAt }).from(users).orderBy(desc(users.createdAt)).limit(20);
-      return { totalUsers: total.value, pendingRequests: pending.value, recentUsers: recent };
+      return { totalUsers: total.value, pendingRequests: pending.value, tiktokConnections: tiktokConnectionsTotal, recentUsers: recent };
     }),
     // Kept as a compatibility endpoint for older clients. The old flow could
     // grant Pro from a userId alone, bypassing payment review and plan duration.

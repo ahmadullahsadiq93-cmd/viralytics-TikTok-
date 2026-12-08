@@ -2,7 +2,7 @@ import { NOT_ADMIN_ERR_MSG, UNAUTHED_ERR_MSG } from '@shared/const';
 import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import type { TrpcContext } from "./context";
-import { isOwnerOpenId } from "./owner";
+import { isOwnerUser } from "./owner";
 import { hasAnalyticsAccess } from "./subscription";
 
 const t = initTRPC.context<TrpcContext>().create({
@@ -45,9 +45,10 @@ export const adminProcedure = t.procedure.use(
   t.middleware(async opts => {
     const { ctx, next } = opts;
 
-    // Check the stable authenticated identity directly. A mutable database
+    // Check the verified authenticated identity directly. A mutable database
     // role, client state, or forged frontend request can never grant access.
-    if (!ctx.user || !isOwnerOpenId(ctx.user.openId)) {
+    // The owner is the configured OpenID or the verified Google owner account.
+    if (!ctx.user || !isOwnerUser(ctx.user)) {
       throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
     }
 

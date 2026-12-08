@@ -19,7 +19,7 @@ The public login flow uses Google OAuth. In Google Cloud Console, create an OAut
 https://viralytics-tiktok-production.up.railway.app/api/auth/google/callback
 ```
 
-Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as private Railway service variables. `GOOGLE_REDIRECT_URI` is optional for this Railway domain; if set, it must exactly match the URI registered in Google Cloud Console. Never put the client secret in frontend code or commit it to GitHub. Google users are stored under a stable `google:<Google subject>` identity and receive the same server-validated app session as other users. To grant the owner/admin role after the first Google login, copy the authenticated OpenID shown in the site's Settings page into the private Railway `OWNER_OPEN_ID` variable, then redeploy.
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as private Railway service variables. `GOOGLE_REDIRECT_URI` is optional for this Railway domain; if set, it must exactly match the URI registered in Google Cloud Console. Never put the client secret in frontend code or commit it to GitHub. Google users are stored under a stable `google:<Google subject>` identity and receive the same server-validated app session as other users. The verified Google account `ahmadullahsadiq93@gmail.com` is the default owner; no extra variable is needed. A different owner can be configured with the private Railway `OWNER_OPEN_ID` or `OWNER_EMAIL` variable.
 
 ## Manual payment system
 
@@ -31,7 +31,7 @@ Before deploying this version:
 
 1. Run `pnpm db:migrate` against the configured MySQL database. All checked-in migrations are registered in `drizzle/meta/_journal.json`; the column additions are also safe when a deployment database already contains those columns.
 2. Configure `DATABASE_URL`, `MANUS_JWT_SECRET`, `MANUS_PROJECT_ID`, and `MANUS_OAUTH_API_URL`. The OAuth URL is required for sign-in and user synchronization; no OAuth credentials or API keys are invented by this project.
-3. Configure `OWNER_OPEN_ID` to the authenticated owner OpenID so only that exact server-authenticated account can call admin APIs. A missing value intentionally disables admin access.
+3. Optionally configure `OWNER_OPEN_ID` (an authenticated owner OpenID) or `OWNER_EMAIL` (a different verified Google owner address). Without either, the built-in verified Google owner `ahmadullahsadiq93@gmail.com` remains the only administrator.
 4. Configure `MANUS_API_URL` and `MANUS_API_KEY` for the private receipt storage helper, or provide the private object-storage adapter used by the deployment platform.
 5. For live TikTok connection, configure all three values: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REDIRECT_URI`. For this Railway deployment, set `TIKTOK_REDIRECT_URI` to `https://viralytics-tiktok-production.up.railway.app/api/tiktok/oauth/callback` and register that exact HTTPS callback in the TikTok Developer Portal. The TikTok app must be approved for Login Kit and Display API with `user.info.basic` and `video.list` scopes. Tokens are exchanged and refreshed only on the server and are encrypted before MySQL storage.
 6. Deploy behind HTTPS. Railway uses the same `pnpm@12.26.0` declared in `package.json`, installs with the frozen lockfile, builds the Vite client and bundled server, and starts `dist/index.js`.
@@ -46,7 +46,11 @@ Prices and payment details are stored in MySQL and are not hardcoded in the paym
 
 ## Owner-only administrator setup
 
-The owner ID is never hardcoded in the frontend and is never accepted from a browser request. The server compares the authenticated Manus session's stable `openId` with the server-only `OWNER_OPEN_ID` value on every request. An empty or missing value intentionally gives everybody regular-user access. A database role by itself is not sufficient to call an admin API.
+The default owner is the verified Google account `ahmadullahsadiq93@gmail.com`. The server accepts that address only when the session's `loginMethod` is `google`; the Google callback stores an email only after Google reports `email_verified: true`. Set the optional server-only `OWNER_EMAIL` variable to override the default address without editing source code.
+
+The existing `OWNER_OPEN_ID` path remains supported for a server-configured owner identity. An empty or missing `OWNER_OPEN_ID` disables only that path; the verified Google owner email still grants access. A database role by itself is not sufficient to call an admin API.
+
+Both the `/admin` document route and every admin API are gated on the server. An anonymous request is redirected to `/login`, and a signed-in non-owner is redirected to `/` without receiving the admin page shell.
 
 To configure the owner in Railway:
 
@@ -55,6 +59,6 @@ To configure the owner in Railway:
 3. In Railway, open the Viralytics project, select the deployed service, open the **Variables** tab, and click **New Variable**.
 4. Enter `OWNER_OPEN_ID` as the variable name and paste the copied stable OpenID as its value. Do not add quotes or whitespace.
 5. Save the variable and use Railway's **Redeploy** (or deploy the new version) so the server loads it.
-6. Sign out and sign in again. The owner account will see the **Admin** menu; other accounts will not, and their direct `/admin` requests and admin API calls remain forbidden.
+6. Sign out and sign in again. The owner account will see the **Admin Panel** menu; other accounts will not, and their direct `/admin` requests and admin API calls remain forbidden.
 
 Never put `OWNER_OPEN_ID` in `client/.env`, Vite variables, frontend code, screenshots, or public documentation. If the wrong account was configured, replace the Railway variable with the correct authenticated OpenID and redeploy. Full card numbers and CVV are never collected or stored; Visa uses an administrator-managed secure payment link.

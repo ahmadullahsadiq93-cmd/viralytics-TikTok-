@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import { InsertUser, users } from "../drizzle/schema";
-import { effectiveRole } from './_core/owner';
+import { effectiveRoleForUser } from './_core/owner';
 
 // The managed database closes a connection after about 340 seconds without
 // traffic, and TCP keep-alive does not prevent it. Keep this pool when changing
@@ -100,10 +100,18 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       values.lastSignedIn = user.lastSignedIn;
       updateSet.lastSignedIn = user.lastSignedIn;
     }
-    // Never trust a role supplied by a caller. Derive it from the server-only
-    // owner identity on every upsert, also demoting stale database admins.
-    values.role = effectiveRole(user.openId);
-    updateSet.role = values.role;
+    // Never trust a role supplied by a caller. When this upsert carries the
+    // identity fields, derive the role from the server-only owner policy. A
+    // lastSignedIn-only refresh leaves the stored role untouched so it cannot
+    // demote the owner; authorization always recalculates the role anyway.
+    if (user.email !== undefined || user.loginMethod !== undefined) {
+      values.role = effectiveRoleForUser({
+        openId: user.openId,
+        email: user.email,
+        loginMethod: user.loginMethod,
+      });
+      updateSet.role = values.role;
+    }
 
     if (!values.lastSignedIn) {
       values.lastSignedIn = new Date();

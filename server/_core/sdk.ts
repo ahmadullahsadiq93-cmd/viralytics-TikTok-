@@ -7,7 +7,7 @@ import { SignJWT, jwtVerify } from "jose";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
 import { ENV } from "./env";
-import { effectiveRole } from "./owner";
+import { effectiveRoleForUser } from "./owner";
 import type {
   ExchangeTokenRequest,
   ExchangeTokenResponse,
@@ -325,8 +325,8 @@ class SDKServer {
     });
 
     // Do not rely on a mutable role column for authorization. The effective
-    // role is bound to the authenticated stable OpenID on every request.
-    return { ...user, role: effectiveRole(user.openId) };
+    // role is bound to the authenticated stable identity on every request.
+    return { ...user, role: effectiveRoleForUser(user) };
   }
 }
 

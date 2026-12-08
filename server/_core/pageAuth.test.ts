@@ -22,6 +22,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   if (server?.listening) await new Promise<void>(resolve => server.close(() => resolve()));
 });
 
@@ -54,5 +55,36 @@ describe("protected workspace page routes", () => {
     const response = await fetch(`${baseUrl}/login`, { redirect: "manual" });
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/");
+  });
+
+  it("redirects an anonymous admin-page request to the login page", async () => {
+    const response = await fetch(`${baseUrl}/admin`, { redirect: "manual" });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/login");
+  });
+
+  it("redirects a signed-in regular user away from the admin page", async () => {
+    vi.stubEnv("OWNER_EMAIL", "ahmadullahsadiq93@gmail.com");
+    vi.mocked(sdk.authenticateRequest).mockResolvedValue({
+      openId: "google:regular",
+      email: "regular@example.com",
+      loginMethod: "google",
+      role: "user",
+    } as AuthenticatedUser);
+    const response = await fetch(`${baseUrl}/admin`, { redirect: "manual" });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/");
+    expect(await response.text()).not.toContain("workspace document");
+  });
+
+  it("allows the verified owner to load the admin page", async () => {
+    vi.stubEnv("OWNER_OPEN_ID", "owner-open-id");
+    vi.mocked(sdk.authenticateRequest).mockResolvedValue({
+      openId: "owner-open-id",
+      role: "admin",
+    } as AuthenticatedUser);
+    const response = await fetch(`${baseUrl}/admin`, { redirect: "manual" });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("workspace document");
   });
 });

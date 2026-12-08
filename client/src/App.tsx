@@ -423,7 +423,7 @@ function App() {
               onClick={() => go("/admin")}
             >
               <ShieldCheck size={18} />
-              <span>Admin</span>
+              <span>Admin Panel</span>
             </button>
           )}
         </nav>
@@ -483,7 +483,7 @@ function App() {
             <span className="crumb-slash">/</span>
             <b>
               {navItems.find(n => n.id === page)?.label ??
-                (page === "admin" ? "Admin" : page === "pricing" ? "Plans & pricing" : "Settings")}
+                (page === "admin" ? "Admin Panel" : page === "pricing" ? "Plans & pricing" : "Settings")}
             </b>
           </div>
           <div className="topbar-right">
@@ -564,12 +564,15 @@ function App() {
           {page === "settings" && (
             <SettingsPage
               onConnect={() => setConnectOpen(true)}
-              onSignin={signin}
+              onSignOut={signin}
+              user={auth.user}
               isAuthenticated={auth.isAuthenticated}
+              isAdmin={auth.user?.role === "admin"}
+              onOpenAdmin={() => go("/admin")}
             />
           )}
           {page === "pricing" && <PricingPage isAuthenticated={auth.isAuthenticated} onSignin={signin} />}
-          {page === "admin" && auth.user?.role === "admin" && <AdminPage onSignin={signin} />}
+          {page === "admin" && auth.user?.role === "admin" && <AdminPage adminEmail={auth.user?.email} />}
           {page === "admin" && auth.user?.role !== "admin" && <AdminAccessDenied onSignin={signin} />}
           </>}
           <footer className="footer">
@@ -1387,12 +1390,18 @@ function PricingPage({ isAuthenticated, onSignin }: { isAuthenticated: boolean; 
 
 function SettingsPage({
   onConnect,
-  onSignin,
+  onSignOut,
+  user,
   isAuthenticated,
+  isAdmin,
+  onOpenAdmin,
 }: {
   onConnect: () => void;
-  onSignin: () => void;
+  onSignOut: () => void;
+  user: { name?: string | null; email?: string | null } | null;
   isAuthenticated: boolean;
+  isAdmin: boolean;
+  onOpenAdmin: () => void;
 }) {
   const utils = trpc.useUtils();
   const tiktok = trpc.tiktok.status.useQuery(undefined, { enabled: isAuthenticated, retry: false });
@@ -1427,16 +1436,16 @@ function SettingsPage({
               </div>
               <div>
                 <h2>App account</h2>
-                <p>Sign in securely to continue to your workspace.</p>
+                <p>Your private Viralytics account and session.</p>
               </div>
             </div>
             <div className="settings-row">
               <div>
                 <b>Current status</b>
-                <span>No app account signed in</span>
+                <span>{user?.email || user?.name || "Signed in"}</span>
               </div>
-              <button className="button-outline" onClick={onSignin}>
-                Sign in <ArrowRight size={14} />
+              <button className="button-outline" onClick={onSignOut}>
+                Sign out <LogOut size={14} />
               </button>
             </div>
           </section>
@@ -1473,6 +1482,28 @@ function SettingsPage({
             </div>
           </section>
           <OwnerIdentityPanel />
+          {isAdmin && (
+            <section className="panel settings-panel">
+              <div className="settings-title">
+                <div className="settings-badge lavender">
+                  <ShieldCheck size={18} />
+                </div>
+                <div>
+                  <h2>Administration</h2>
+                  <p>Owner-only workspace controls.</p>
+                </div>
+              </div>
+              <div className="settings-row">
+                <div>
+                  <b>Admin Panel</b>
+                  <span>Manage accounts, payment settings and workspace statistics.</span>
+                </div>
+                <button className="button-primary" onClick={onOpenAdmin}>
+                  Open Admin Panel <ArrowRight size={14} />
+                </button>
+              </div>
+            </section>
+          )}
           <section className="panel settings-panel">
             <div className="settings-title">
               <div className="settings-badge yellow">
@@ -1601,9 +1632,10 @@ function AdminAccessDenied({ onSignin }: { onSignin: () => void }) {
   );
 }
 
-function AdminPage({ onSignin }: { onSignin: () => void }) {
+function AdminPage({ adminEmail }: { adminEmail?: string | null }) {
   const adminSummary = trpc.admin.summary.useQuery(undefined, { retry: false });
   const utils = trpc.useUtils();
+  const live = adminSummary.isSuccess;
   return (
     <>
       <section className="page-heading">
@@ -1618,9 +1650,14 @@ function AdminPage({ onSignin }: { onSignin: () => void }) {
             A protected operations space for account management.
           </p>
         </div>
-        <button className="button-outline" onClick={onSignin}>
-          <LockKeyhole size={15} /> Sign in
-        </button>
+        <div className="heading-actions">
+          <span className="admin-badge admin-identity">
+            <ShieldCheck size={12} /> {adminEmail || "Owner account"}
+          </span>
+          <button className="button-outline" onClick={() => void utils.admin.summary.invalidate()}>
+            <Activity size={15} /> Refresh
+          </button>
+        </div>
       </section>
       <div className="admin-alert">
         <span className="admin-lock">
@@ -1629,10 +1666,10 @@ function AdminPage({ onSignin }: { onSignin: () => void }) {
         <div>
           <b>Protected admin overview</b>
           <p>
-            User totals and pending upgrade requests are read from the protected server-side Admin API. TikTok connection totals will appear after official OAuth is configured.
+            User, TikTok connection and pending payment totals are read from the protected server-side Admin API. Only the verified owner account can load this page.
           </p>
         </div>
-        <span className="admin-badge">SETUP REQUIRED</span>
+        <span className={`admin-badge ${live ? "live" : ""}`}>{live ? "LIVE ADMIN DATA" : adminSummary.isError ? "SETUP REQUIRED" : "LOADING"}</span>
       </div>
       <section className="admin-cards">
         <div className="admin-card">
@@ -1644,8 +1681,8 @@ function AdminPage({ onSignin }: { onSignin: () => void }) {
         <div className="admin-card">
           <Activity size={18} />
           <small>TIKTOK CONNECTIONS</small>
-          <b>—</b>
-          <span>Awaiting official TikTok OAuth</span>
+          <b>{adminSummary.data?.tiktokConnections ?? "—"}</b>
+          <span>{adminSummary.error ? "Admin role / database required" : "Authorized TikTok accounts"}</span>
         </div>
         <div className="admin-card">
           <LockKeyhole size={18} />
@@ -1657,8 +1694,8 @@ function AdminPage({ onSignin }: { onSignin: () => void }) {
       <section className="panel admin-checklist">
         <div className="panel-heading">
           <div>
-            <h2>Recent accounts & upgrade requests</h2>
-            <p>Approve a Pro request manually while payment processing is not yet enabled.</p>
+            <h2>Recent accounts</h2>
+            <p>Newest registered accounts. Review pending payment requests in the payment control section below.</p>
           </div>
           <span className="admin-badge">MANUAL REVIEW</span>
         </div>
