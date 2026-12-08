@@ -1,6 +1,11 @@
 import type { CookieOptions, Request } from "express";
 
 export function getSessionCookieOptions(_req: Request): CookieOptions {
-  // Preview is public HTTPS in a cross-site frame even when the upstream request is HTTP.
-  return { httpOnly: true, path: "/", sameSite: "none", secure: true };
+  return { 
+    httpOnly: false, // د Railway لپاره دا باید false وي
+    path: "/", 
+    sameSite: "none", 
+    secure: true,
+    domain: ".up.railway.app" // دا باید اضافه شي
+  };
 }
