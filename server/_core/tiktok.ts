@@ -59,8 +59,9 @@ function decrypt(value: string) {
   return Buffer.concat([decipher.update(Buffer.from(ciphertextEncoded, "base64url")), decipher.final()]).toString("utf8");
 }
 
+// 🚨 دلته مو sameSite: "none" کړی ترڅو د TikTok څخه راتلونکي کوکیز ونه بلاک شي
 function stateCookieOptions() {
-  return { httpOnly: true, secure: true, sameSite: "lax" as const, path: "/", maxAge: 10 * 60 * 1000 };
+  return { httpOnly: true, secure: true, sameSite: "none" as const, path: "/", maxAge: 10 * 60 * 1000 };
 }
 
 function queryParam(req: Request, key: string) {
@@ -234,8 +235,12 @@ export function registerTikTokOAuthRoutes(app: Express) {
   app.get("/api/tiktok/oauth/callback", async (req: Request, res: Response) => {
     const code = queryParam(req, "code");
     const state = queryParam(req, "state");
-    const expectedState = req.headers.cookie?.match(new RegExp(`${TIKTOK_STATE_COOKIE}=([^;]+)`))?.[1];
+    
+    // 🚨 دلته مو د regex پرځای req.cookies وکاراوه (ځکه چې cookie-parser مو نصب کړ)
+    const expectedState = req.cookies?.[TIKTOK_STATE_COOKIE];
+    
     res.clearCookie(TIKTOK_STATE_COOKIE, { ...stateCookieOptions(), maxAge: -1 });
+    
     if (!code || !state || !expectedState) {
       res.status(400).json({ error: "TikTok OAuth code and state are required." });
       return;
