@@ -50,15 +50,26 @@ function createDb(uri: string) {
 
 let _db: ReturnType<typeof createDb> | null = null;
 
+function databaseUrl() {
+  // Railway's MySQL plugin exposes MYSQL_URL by default. Keep DATABASE_URL
+  // as the preferred explicit application variable, but support the linked
+  // Railway service without copying or exposing its secret value.
+  return process.env.DATABASE_URL?.trim() || process.env.MYSQL_URL?.trim() || "";
+}
+
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
-  if (!_db && process.env.DATABASE_URL) {
+  const uri = databaseUrl();
+  if (!_db && uri) {
     try {
-      _db = createDb(process.env.DATABASE_URL);
+      _db = createDb(uri);
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
     }
+  }
+  if (!_db && !uri) {
+    console.error("[Database] No database URL configured; set DATABASE_URL or link Railway MYSQL_URL.");
   }
   return _db;
 }

@@ -30,7 +30,7 @@ Receipt files are uploaded through the existing private storage helper. Only the
 Before deploying this version:
 
 1. Run `pnpm db:migrate` against the configured MySQL database. All checked-in migrations are registered in `drizzle/meta/_journal.json`; the column additions are also safe when a deployment database already contains those columns.
-2. Configure `DATABASE_URL`, `MANUS_JWT_SECRET`, `MANUS_PROJECT_ID`, and `MANUS_OAUTH_API_URL`. The OAuth URL is required for sign-in and user synchronization; no OAuth credentials or API keys are invented by this project.
+2. Configure `DATABASE_URL` (or link Railway's MySQL service so its `MYSQL_URL` variable is available), `MANUS_JWT_SECRET`, `MANUS_PROJECT_ID`, and `MANUS_OAUTH_API_URL`. The OAuth URL is required for sign-in and user synchronization; no OAuth credentials or API keys are invented by this project.
 3. Optionally set `OWNER_EMAIL` to a different verified Google owner address. Without it, the built-in `ahmadullahsadiq93@gmail.com` remains the only administrator.
 4. Configure `MANUS_API_URL` and `MANUS_API_KEY` for the private receipt storage helper, or provide the private object-storage adapter used by the deployment platform.
 5. For live TikTok connection, configure all three values: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REDIRECT_URI`. For this Railway deployment, set `TIKTOK_REDIRECT_URI` to `https://viralytics-tiktok-production.up.railway.app/api/tiktok/oauth/callback` and register that exact HTTPS callback in the TikTok Developer Portal. The TikTok app must be approved for Login Kit and Display API with `user.info.basic` and `video.list` scopes. Tokens are exchanged and refreshed only on the server and are encrypted before MySQL storage.
