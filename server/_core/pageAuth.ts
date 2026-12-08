@@ -8,6 +8,7 @@ const WORKSPACE_PATHS = [
   "/analytics",
   "/videos",
   "/insights",
+  "/best-time",
   "/creator",
   "/settings",
   "/pricing",

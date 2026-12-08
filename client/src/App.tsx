@@ -36,6 +36,7 @@ import {
   Save,
   Search,
   Settings,
+  Share2,
   ShieldCheck,
   Sparkles,
   TrendingUp,
@@ -59,11 +60,14 @@ import {
 import { startLogin } from "./const";
 import { useAuth } from "./_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import { BestTimeToPost, PostingReminderRunner } from "./components/BestTimeToPost";
+import ShareViralyticsModal from "./components/ShareViralyticsModal";
 
 type Page =
   | "overview"
   | "videos"
   | "insights"
+  | "best-time"
   | "creator"
   | "settings"
   | "pricing"
@@ -73,6 +77,7 @@ const navItems: { id: Page; label: string; icon: typeof Home; path: string }[] =
     { id: "overview", label: "Overview", icon: Home, path: "/" },
     { id: "videos", label: "My videos", icon: Video, path: "/videos" },
     { id: "insights", label: "Insights", icon: BarChart3, path: "/insights" },
+    { id: "best-time", label: "Best time to post", icon: Clock3, path: "/best-time" },
     {
       id: "creator",
       label: "Creator profile",
@@ -177,6 +182,11 @@ type TikTokProfile = {
 };
 type TikTokVideo = {
   id?: string;
+  create_time?: number;
+  view_count?: number;
+  like_count?: number;
+  comment_count?: number;
+  share_count?: number;
   title?: string;
   video_description?: string;
   duration?: number;
@@ -250,6 +260,8 @@ function App() {
   const canLoadLiveAnalytics = auth.isAuthenticated && tiktokStatus.data?.connected === true && subscription.data?.analyticsEnabled === true;
   const liveProfile = trpc.analytics.profile.useQuery(undefined, { enabled: canLoadLiveAnalytics, retry: false });
   const liveVideos = trpc.analytics.videos.useQuery(undefined, { enabled: canLoadLiveAnalytics, retry: false });
+  const postingVideos = (liveVideos.data?.videos ?? []) as TikTokVideo[];
+  const localTimezone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
   const liveVideosState: LiveDataState = !auth.isAuthenticated || tiktokStatus.isSuccess && !tiktokStatus.data?.connected
     ? "disconnected"
     : tiktokStatus.isLoading || subscription.isLoading
@@ -279,6 +291,7 @@ function App() {
               ? "error"
               : "live";
   const [connectOpen, setConnectOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [range, setRange] = useState("Last 7 days");
   const [mobileNav, setMobileNav] = useState(false);
@@ -392,6 +405,9 @@ function App() {
         <button className={`nav-link ${page === "pricing" ? "active" : ""}`} onClick={() => go("/pricing")}>
           <Sparkles size={18} /><span>Plans & pricing</span>
         </button>
+        <button className="nav-link" onClick={() => { setShareOpen(true); setMobileNav(false); }}>
+          <Share2 size={18} /><span>Share Viralytics</span>
+        </button>
         <div className="nav-caption nav-caption-spaced">PREFERENCES</div>
         <nav className="side-nav">
           <button
@@ -504,12 +520,13 @@ function App() {
               Connect TikTok <ArrowRight size={14} />
             </button>
           </div>
-          {auth.isAuthenticated && subscription.isSuccess && !subscription.data.analyticsEnabled && ["overview", "videos", "insights"].includes(page) ? (
+          {auth.isAuthenticated && subscription.isSuccess && !subscription.data.analyticsEnabled && ["overview", "videos", "insights", "best-time"].includes(page) ? (
             <TrialExpiredPage onUpgrade={() => go("/pricing")} />
           ) : <>
           {page === "overview" && (
             <Overview
               onConnect={() => setConnectOpen(true)}
+              onShare={() => setShareOpen(true)}
               onNavigate={go}
               onExport={() => formatCsv((liveVideos.data?.videos ?? []) as TikTokVideo[], tiktokStatus.data?.connected === true)}
               onRange={setRange}
@@ -537,8 +554,10 @@ function App() {
               range={range}
               setRange={setRange}
               onConnect={() => setConnectOpen(true)}
+              onBestTime={() => go("/best-time")}
             />
           )}
+          {page === "best-time" && <BestTimeToPost videos={postingVideos} state={liveVideosState} userId={auth.user?.id} />}
           {page === "creator" && (
             <CreatorPage onConnect={() => setConnectOpen(true)} liveProfile={liveProfile.data as TikTokProfile | null | undefined} liveProfileState={liveProfileState} />
           )}
@@ -585,6 +604,8 @@ function App() {
       {connectOpen && (
         <ConnectModal onClose={() => setConnectOpen(false)} onSignin={signin} />
       )}
+      <PostingReminderRunner videos={postingVideos} userId={auth.user?.id} timezone={localTimezone} active={canLoadLiveAnalytics} />
+      {shareOpen && <ShareViralyticsModal onClose={() => setShareOpen(false)} />}
     </div>
   );
 }
@@ -610,6 +631,7 @@ function TikTokDataState({ state, kind, onConnect }: { state: LiveDataState; kin
 
 function Overview({
   onConnect,
+  onShare,
   onNavigate,
   onExport,
   range,
@@ -621,6 +643,7 @@ function Overview({
   liveProfileState,
 }: {
   onConnect: () => void;
+  onShare: () => void;
   onNavigate: (path: string) => void;
   onExport: () => void;
   range: string;
@@ -656,6 +679,7 @@ function Overview({
             <option>Last 30 days</option>
             <option>Last 90 days</option>
           </select>
+          <button className="button-outline" onClick={onShare}><Share2 size={15} /> Share Viralytics</button>
           <button className="button-primary" onClick={onConnect}>
             <Link2 size={16} /> Connect TikTok
           </button>
@@ -1041,10 +1065,12 @@ function InsightsPage({
   range,
   setRange,
   onConnect,
+  onBestTime,
 }: {
   range: string;
   setRange: (v: string) => void;
   onConnect: () => void;
+  onBestTime: () => void;
 }) {
   const prompts = [
     "Try an opening line that starts with the result.",
@@ -1076,6 +1102,7 @@ function InsightsPage({
             <option>Last 30 days</option>
             <option>Last 90 days</option>
           </select>
+          <button className="button-outline" onClick={onBestTime}><Clock3 size={15} /> Best time to post</button>
           <button className="button-primary" onClick={onConnect}>
             <Link2 size={16} /> Connect TikTok
           </button>
@@ -1103,8 +1130,8 @@ function InsightsPage({
             <Clock3 size={18} />
           </span>
           <small>BEST POSTING TIME</small>
-          <b>Not available</b>
-          <p>TikTok does not provide this for every account.</p>
+          <b>History-based</b>
+          <p>Not audience-active time data.</p>
         </div>
       </section>
       <section className="panel chart-panel insights-chart">
@@ -1825,6 +1852,7 @@ export default function AppRouter() {
       <Route path="/" component={App} />
       <Route path="/videos" component={App} />
       <Route path="/insights" component={App} />
+      <Route path="/best-time" component={App} />
       <Route path="/creator" component={App} />
       <Route path="/settings" component={App} />
       <Route path="/admin" component={App} />

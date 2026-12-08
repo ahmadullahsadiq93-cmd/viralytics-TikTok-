@@ -26,7 +26,7 @@ afterEach(async () => {
 });
 
 describe("protected workspace page routes", () => {
-  it.each(["/", "/overview", "/dashboard", "/analytics", "/videos", "/insights", "/creator"]) (
+  it.each(["/", "/overview", "/dashboard", "/analytics", "/videos", "/insights", "/best-time", "/creator"]) (
     "redirects anonymous requests to %s to the clean login page",
     async path => {
       const response = await fetch(`${baseUrl}${path}`, { redirect: "manual" });

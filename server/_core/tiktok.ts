@@ -187,7 +187,7 @@ export async function getTikTokProfile(userId: number) {
 
 export async function getTikTokVideos(userId: number, cursor?: number) {
   const { accessToken } = await getValidTikTokAccessToken(userId);
-  const body = await callTikTok<VideoListResponse>(accessToken, "/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link", {
+  const body = await callTikTok<VideoListResponse>(accessToken, "/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,create_time,view_count,like_count,comment_count,share_count", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ max_count: 20, ...(cursor === undefined ? {} : { cursor }) }),
