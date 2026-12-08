@@ -34,7 +34,7 @@ export const appRouter = router({
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     // This reveals only the current authenticated user's own stable identity.
-    // It never returns OWNER_OPEN_ID or any other user's identity.
+    // It never returns server-only owner configuration or another user's identity.
     identity: protectedProcedure.query(({ ctx }) => ({
       openId: ctx.user.openId,
       isOwner: isOwnerUser(ctx.user),

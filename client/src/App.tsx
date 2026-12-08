@@ -1583,8 +1583,8 @@ function OwnerIdentityPanel() {
       <div className="settings-title">
         <div className="settings-badge lavender"><ShieldCheck size={18} /></div>
         <div>
-          <h2>Owner setup identity</h2>
-          <p>Use this stable OpenID only in your server environment variables.</p>
+          <h2>Account identity</h2>
+          <p>Stable identity for support and account auditing.</p>
         </div>
       </div>
       <div className="settings-row">
@@ -1611,7 +1611,7 @@ function OwnerIdentityPanel() {
       </div>
       <div className="settings-info">
         <LockKeyhole size={16} />
-        <span>Only your authenticated session can request this value. Copy it into Railway as OWNER_OPEN_ID, never into frontend code.</span>
+        <span>Only your authenticated session can request this value. It is shown for support and account auditing.</span>
       </div>
     </section>
   );

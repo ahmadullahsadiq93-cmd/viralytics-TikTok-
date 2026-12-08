@@ -3,7 +3,6 @@ const required = [
   "MANUS_JWT_SECRET",
   "MANUS_PROJECT_ID",
   "MANUS_OAUTH_API_URL",
-  "OWNER_OPEN_ID",
 ] as const;
 
 const optional = ["MANUS_API_URL", "MANUS_API_KEY"] as const;

@@ -78,9 +78,11 @@ describe("protected workspace page routes", () => {
   });
 
   it("allows the verified owner to load the admin page", async () => {
-    vi.stubEnv("OWNER_OPEN_ID", "owner-open-id");
+    vi.stubEnv("OWNER_EMAIL", "ahmadullahsadiq93@gmail.com");
     vi.mocked(sdk.authenticateRequest).mockResolvedValue({
-      openId: "owner-open-id",
+      openId: "google:owner",
+      email: "ahmadullahsadiq93@gmail.com",
+      loginMethod: "google",
       role: "admin",
     } as AuthenticatedUser);
     const response = await fetch(`${baseUrl}/admin`, { redirect: "manual" });
