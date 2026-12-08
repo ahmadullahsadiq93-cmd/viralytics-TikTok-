@@ -5,7 +5,6 @@ import { getDb } from "../db";
 import { tiktokConnections } from "../../drizzle/schema";
 import { ENV } from "./env";
 import { sdk } from "./sdk";
-import jwt from "jsonwebtoken";
 export const TIKTOK_STATE_COOKIE = "viralytics_tiktok_oauth_state";
 const TIKTOK_AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/";
 const TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/";
@@ -252,10 +251,9 @@ export function registerTikTokOAuthRoutes(app: Express) {
       return;
     }
     try {
-      const sessionToken = req.cookies?.["viralytics_session"];
-if (!sessionToken) throw new Error("Not logged in. Please login with Google first.");
-const decoded = jwt.verify(sessionToken, ENV.cookieSecret) as any;
-const user = { id: 1, email: decoded.email }; // د اوس لپاره 1 کاروو
+      // Use the same verified app session created at Google login. The legacy
+      // viralytics_session cookie and dummy user ID are not valid app identity.
+      const user = await sdk.authenticateRequest(req);
       const token = await exchangeCode(code);
       if (!token.scope.split(",").includes("video.list")) throw new Error("TikTok did not grant the required video.list scope.");
       const profile = await callTikTok<UserInfoResponse>(token.access_token, "/user/info/?fields=open_id,display_name,avatar_url");
