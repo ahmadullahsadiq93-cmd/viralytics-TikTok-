@@ -1,52 +1,127 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response } from "express";
-import jwt from "jsonwebtoken";
-import { getDb } from "../db";
-import { ENV } from "./env";
+import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
+import { getDb, upsertUser } from "../db";
+import { getSessionCookieOptions } from "./cookies";
+import { sdk } from "./sdk";
+
+const STATE_COOKIE = "viralytics_google_oauth_state";
+const STATE_TTL_SECONDS = 10 * 60;
+const DEFAULT_REDIRECT_URI = "https://viralytics-tiktok-production.up.railway.app/api/auth/google/callback";
+
+function redirectUri() {
+  return process.env.GOOGLE_REDIRECT_URI?.trim() || DEFAULT_REDIRECT_URI;
+}
+
+function safeEqual(a: string, b: string) {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function stateCookieOptions() {
+  return {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax" as const,
+    path: "/api/auth/google",
+    maxAge: STATE_TTL_SECONDS * 1000,
+  };
+}
 
 export function registerGoogleAuthRoutes(app: Express) {
-  app.get("/api/auth/google", (req: Request, res: Response) => {
-    const redirectUri = "https://viralytics-tiktok-production.up.railway.app/api/auth/google/callback";
-    const rootUrl = "https://accounts.google.com/o/oauth2/v2/auth";
-    const options = {
-      redirect_uri: redirectUri,
-      client_id: process.env.GOOGLE_CLIENT_ID || "",
-      access_type: "offline",
+  app.get("/api/auth/google", (_req: Request, res: Response) => {
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!clientId || !process.env.GOOGLE_CLIENT_SECRET?.trim()) {
+      res.status(503).send("Google sign-in is not configured. Please contact the site administrator.");
+      return;
+    }
+
+    const state = randomBytes(32).toString("hex");
+    res.cookie(STATE_COOKIE, state, stateCookieOptions());
+    const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    url.search = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri(),
       response_type: "code",
-      prompt: "consent",
-      scope: ["https://www.googleapis.com/auth/userinfo.profile", "https://www.googleapis.com/auth/userinfo.email"].join(" "),
-    };
-    const qs = new URLSearchParams(options);
-    res.redirect(`${rootUrl}?${qs.toString()}`);
+      scope: "openid email profile",
+      state,
+      prompt: "select_account",
+    }).toString();
+    res.redirect(302, url.toString());
   });
 
   app.get("/api/auth/google/callback", async (req: Request, res: Response) => {
-    const code = req.query.code as string;
+    const code = typeof req.query.code === "string" ? req.query.code : "";
+    const state = typeof req.query.state === "string" ? req.query.state : "";
+    const savedState = req.cookies?.[STATE_COOKIE] as string | undefined;
+    res.clearCookie(STATE_COOKIE, { ...stateCookieOptions(), maxAge: undefined });
+
+    if (!code || !state || !savedState || !safeEqual(state, savedState)) {
+      res.status(400).send("Google sign-in could not be verified. Please try again.");
+      return;
+    }
+
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+    if (!clientId || !clientSecret) {
+      res.status(503).send("Google sign-in is not configured. Please contact the site administrator.");
+      return;
+    }
+
     try {
-      const tokenUrl = "https://oauth2.googleapis.com/token";
-      const values = {
-        code,
-        client_id: process.env.GOOGLE_CLIENT_ID || "",
-        client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
-        redirect_uri: "https://viralytics-tiktok-production.up.railway.app/api/auth/google/callback",
-        grant_type: "authorization_code",
-      };
-      const response = await fetch(tokenUrl, {
+      const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams(values).toString(),
+        body: new URLSearchParams({
+          code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri(),
+          grant_type: "authorization_code",
+        }),
       });
-      const data = await response.json();
-      
-      const userRes = await fetch("https://www.googleapis.com/oauth2/v1/userinfo?alt=json&access_token=" + data.access_token);
-      const googleUser = await userRes.json();
-      
-      const token = jwt.sign({ email: googleUser.email, name: googleUser.name }, ENV.cookieSecret, { expiresIn: "7d" });
-      res.cookie("viralytics_session", token, { httpOnly: true, secure: true, sameSite: "none", path: "/" });
-      
-      res.redirect("/");
+      if (!tokenResponse.ok) throw new Error(`Google token exchange failed (${tokenResponse.status})`);
+      const tokenData = (await tokenResponse.json()) as { access_token?: string };
+      if (!tokenData.access_token) throw new Error("Google did not return an access token");
+
+      const profileResponse = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      if (!profileResponse.ok) throw new Error(`Google identity check failed (${profileResponse.status})`);
+      const profile = (await profileResponse.json()) as {
+        sub?: string;
+        email?: string;
+        email_verified?: boolean;
+        name?: string;
+      };
+      if (!profile.sub || !profile.email || profile.email_verified !== true) {
+        throw new Error("Google did not return a verified account identity");
+      }
+      if (!(await getDb())) throw new Error("Database is not available");
+
+      const openId = `google:${profile.sub}`;
+      const displayName = profile.name || profile.email;
+      await upsertUser({
+        openId,
+        name: displayName,
+        email: profile.email,
+        loginMethod: "google",
+        lastSignedIn: new Date(),
+      });
+      const sessionToken = await sdk.createSessionToken(openId, {
+        name: displayName,
+        expiresInMs: ONE_YEAR_MS,
+      });
+
+      res.cookie(COOKIE_NAME, sessionToken, {
+        ...getSessionCookieOptions(req),
+        maxAge: ONE_YEAR_MS,
+      });
+      res.redirect(302, "/");
     } catch (error) {
-      console.error("Google Auth Error:", error);
-      res.redirect("/?error=auth_failed");
+      console.error("[Google Auth] Callback failed:", error instanceof Error ? error.message : "unknown error");
+      res.redirect(302, "/?error=google_login_failed");
     }
   });
 }

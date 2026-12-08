@@ -11,6 +11,16 @@ React / Express / tRPC / Drizzle creator analytics dashboard with a server-contr
 - `pnpm check` / `pnpm test`: typecheck and tests.
 - `pnpm env:check`: fail-fast validation of required production variables.
 
+## Google sign-in
+
+The public login flow uses Google OAuth. In Google Cloud Console, create an OAuth client of type **Web application** and add this exact authorized redirect URI:
+
+```text
+https://viralytics-tiktok-production.up.railway.app/api/auth/google/callback
+```
+
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` as private Railway service variables. `GOOGLE_REDIRECT_URI` is optional for this Railway domain; if set, it must exactly match the URI registered in Google Cloud Console. Never put the client secret in frontend code or commit it to GitHub. Google users are stored under a stable `google:<Google subject>` identity and receive the same server-validated app session as other users. To grant the owner/admin role after the first Google login, copy the authenticated OpenID shown in the site's Settings page into the private Railway `OWNER_OPEN_ID` variable, then redeploy.
+
 ## Manual payment system
 
 The payment flow is intentionally manual. Users can select an administrator-enabled crypto, PayPal, or Visa method, read the current instructions, enter the amount and transaction reference, optionally upload a receipt, and submit a pending request. Admins can configure methods, wallets, PayPal email, Visa payment URL, plan prices, plan durations, and approve or reject requests from the protected Admin page.
