@@ -10,6 +10,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { registerGoogleAuthRoutes } from "./google-auth";
+import { registerProtectedPageRoutes } from "./pageAuth";
 async function startServer() {
   const app = express();
   
@@ -31,6 +32,7 @@ async function startServer() {
   registerOAuthRoutes(app);
   registerTikTokOAuthRoutes(app);
   registerGoogleAuthRoutes(app);
+  registerProtectedPageRoutes(app);
   // tRPC API
   app.use(
     "/api/trpc",

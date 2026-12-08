@@ -312,6 +312,15 @@ function App() {
     }
   };
 
+  useEffect(() => {
+    if (auth.loading) return;
+    if (!auth.isAuthenticated && location !== "/login") {
+      navigate("/login", { replace: true });
+    } else if (auth.isAuthenticated && location === "/login") {
+      navigate("/", { replace: true });
+    }
+  }, [auth.isAuthenticated, auth.loading, location, navigate]);
+
   if (auth.loading) {
     return (
       <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f8f7fc", color: "#68657a", fontFamily: "inherit" }}>

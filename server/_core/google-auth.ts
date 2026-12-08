@@ -121,7 +121,7 @@ export function registerGoogleAuthRoutes(app: Express) {
       res.redirect(302, "/");
     } catch (error) {
       console.error("[Google Auth] Callback failed:", error instanceof Error ? error.message : "unknown error");
-      res.redirect(302, "/?error=google_login_failed");
+      res.redirect(302, "/login?error=google_login_failed");
     }
   });
 }

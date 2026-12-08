@@ -59,4 +59,13 @@ describe("auth.logout", () => {
       path: "/",
     });
   });
+
+  it("rejects logout without an authenticated user", async () => {
+    const { ctx } = createAuthContext();
+    const caller = appRouter.createCaller({ ...ctx, user: null });
+
+    await expect(caller.auth.logout()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  });
 });

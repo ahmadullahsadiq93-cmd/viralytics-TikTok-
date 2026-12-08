@@ -39,7 +39,7 @@ export const appRouter = router({
       openId: ctx.user.openId,
       isOwner: isOwnerOpenId(ctx.user.openId),
     })),
-    logout: publicProcedure.mutation(({ ctx }) => {
+    logout: protectedProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
       return { success: true } as const;
