@@ -312,6 +312,34 @@ function App() {
     }
   };
 
+  if (auth.loading) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f8f7fc", color: "#68657a", fontFamily: "inherit" }}>
+        <p>Checking your sign-in…</p>
+      </main>
+    );
+  }
+
+  if (!auth.isAuthenticated) {
+    const loginFailed = new URLSearchParams(window.location.search).get("error") === "google_login_failed";
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "linear-gradient(145deg, #f8f7fc, #f1efff)", fontFamily: "inherit" }}>
+        <section style={{ width: "100%", maxWidth: 420, padding: 32, borderRadius: 24, background: "#fff", boxShadow: "0 16px 50px rgba(42, 34, 83, .12)", textAlign: "center" }}>
+          <img src="/tiktok-viral-analyzer-icon.png" alt="" style={{ width: 56, height: 56, margin: "0 auto 18px", borderRadius: 16 }} />
+          <h1 style={{ margin: 0, color: "#24212f", fontSize: 28, fontWeight: 750 }}>Welcome to Viralytics</h1>
+          <p style={{ margin: "12px 0 24px", color: "#777487", lineHeight: 1.6 }}>
+            Sign in with Google to create your account and open your private workspace. Your name and email will be added to your profile automatically.
+          </p>
+          {loginFailed && <p role="alert" style={{ color: "#b42318", marginBottom: 16 }}>Sign-in did not finish. Please try again, or contact the site administrator.</p>}
+          <button onClick={signin} style={{ width: "100%", minHeight: 48, border: 0, borderRadius: 12, background: "#7563e8", color: "white", fontSize: 16, fontWeight: 650, cursor: "pointer" }}>
+            Continue with Google
+          </button>
+          <p style={{ margin: "18px 0 0", color: "#9693a2", fontSize: 12 }}>New here? Your account is created after Google confirms your sign-in.</p>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
