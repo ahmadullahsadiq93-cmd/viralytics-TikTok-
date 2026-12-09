@@ -1,5 +1,6 @@
 -- Admin-controlled manual payment configuration and review workflow.
 ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `subscriptionEndsAt` timestamp NULL;
+--> statement-breakpoint
 
 CREATE TABLE IF NOT EXISTS `payment_methods` (
   `id` int AUTO_INCREMENT PRIMARY KEY,
@@ -10,6 +11,7 @@ CREATE TABLE IF NOT EXISTS `payment_methods` (
   `visaPaymentUrl` varchar(1024) NULL,
   `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+--> statement-breakpoint
 
 CREATE TABLE IF NOT EXISTS `crypto_wallets` (
   `id` int AUTO_INCREMENT PRIMARY KEY,
@@ -21,6 +23,7 @@ CREATE TABLE IF NOT EXISTS `crypto_wallets` (
   `createdAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+--> statement-breakpoint
 
 CREATE TABLE IF NOT EXISTS `subscription_plans` (
   `id` int AUTO_INCREMENT PRIMARY KEY,
@@ -30,6 +33,7 @@ CREATE TABLE IF NOT EXISTS `subscription_plans` (
   `enabled` boolean NOT NULL DEFAULT true,
   `updatedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
+--> statement-breakpoint
 
 CREATE TABLE IF NOT EXISTS `payment_requests` (
   `id` int AUTO_INCREMENT PRIMARY KEY,
@@ -50,6 +54,7 @@ CREATE TABLE IF NOT EXISTS `payment_requests` (
   INDEX `payment_requests_user_idx` (`userId`),
   INDEX `payment_requests_status_idx` (`status`)
 );
+--> statement-breakpoint
 
 INSERT INTO `payment_methods` (`type`, `enabled`, `instructions`)
 VALUES
@@ -57,6 +62,7 @@ VALUES
   ('paypal', false, 'Send the exact amount using PayPal and submit the PayPal transaction reference.'),
   ('visa', false, 'Complete payment using the secure payment link, then submit the payment reference.')
 ON DUPLICATE KEY UPDATE `type` = VALUES(`type`);
+--> statement-breakpoint
 
 INSERT INTO `subscription_plans` (`plan`, `priceUsd`, `durationDays`, `enabled`)
 VALUES ('pro', 9.99, 30, true), ('business', 19.99, 30, true)

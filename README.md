@@ -6,7 +6,7 @@ React / Express / tRPC / Drizzle creator analytics dashboard with a server-contr
 
 - `pnpm install`: install dependencies.
 - `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve the production server.
+- `pnpm build` / `pnpm start`: build and serve the production server; production start applies pending MySQL migrations first.
 - `pnpm db:migrate`: apply checked-in MySQL migrations.
 - `pnpm check` / `pnpm test`: typecheck and tests.
 - `pnpm env:check`: fail-fast validation of required production variables.
@@ -34,7 +34,7 @@ Before deploying this version:
 3. Optionally set `OWNER_EMAIL` to a different verified Google owner address. Without it, the built-in `ahmadullahsadiq93@gmail.com` remains the only administrator.
 4. Configure `MANUS_API_URL` and `MANUS_API_KEY` for the private receipt storage helper, or provide the private object-storage adapter used by the deployment platform.
 5. For live TikTok connection, configure all three values: `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REDIRECT_URI`. For this Railway deployment, set `TIKTOK_REDIRECT_URI` to `https://viralytics-tiktok-production.up.railway.app/api/tiktok/oauth/callback` and register that exact HTTPS callback in the TikTok Developer Portal. The TikTok app must be approved for Login Kit and Display API with `user.info.basic` and `video.list` scopes. Tokens are exchanged and refreshed only on the server and are encrypted before MySQL storage.
-6. Deploy behind HTTPS. Railway uses the same `pnpm@12.26.0` declared in `package.json`, installs with the frozen lockfile, builds the Vite client and bundled server, and starts `dist/index.js`.
+6. Deploy behind HTTPS. Railway uses the same `pnpm@12.26.0` declared in `package.json`, installs with the frozen lockfile, builds the Vite client and bundled server, applies pending migrations, and starts `dist/index.js`.
 
 Payment approval changes the user to the selected plan and extends `subscriptionEndsAt` by the administrator-configured duration. Payment status and subscription activation are committed in one database transaction with row locks, so a failed activation rolls back the approval and concurrent admin clicks cannot extend a subscription twice. Analytics are locked when the free trial or approved paid subscription expires.
 

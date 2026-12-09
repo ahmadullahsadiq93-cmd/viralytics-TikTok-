@@ -4,6 +4,7 @@ ALTER TABLE `users`
   ADD COLUMN IF NOT EXISTS `planStatus` enum('active','pending') NOT NULL DEFAULT 'active',
   ADD COLUMN IF NOT EXISTS `trialStartedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   ADD COLUMN IF NOT EXISTS `trialEndsAt` timestamp NULL;
+--> statement-breakpoint
 
 -- Existing accounts receive a trial measured from their original creation date.
 UPDATE `users`
