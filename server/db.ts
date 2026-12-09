@@ -21,6 +21,29 @@ function isReadStatement(query: unknown): boolean {
   return typeof sql === "string" && /^\s*(select|show)\b/i.test(sql);
 }
 
+function databaseErrorDetails(error: unknown) {
+  const value = (error ?? {}) as {
+    message?: unknown;
+    code?: unknown;
+    errno?: unknown;
+    sqlState?: unknown;
+    cause?: {
+      message?: unknown;
+      code?: unknown;
+      errno?: unknown;
+      sqlState?: unknown;
+    };
+  };
+  const cause = value.cause;
+  return {
+    message: typeof value.message === "string" ? value.message : "unknown",
+    code: value.code ?? cause?.code,
+    errno: value.errno ?? cause?.errno,
+    sqlState: value.sqlState ?? cause?.sqlState,
+    cause: cause?.message,
+  };
+}
+
 function createDb(uri: string) {
   const pool = mysql.createPool({
     uri,
@@ -136,7 +159,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       set: updateSet,
     });
   } catch (error) {
-    console.error("[Database] Failed to upsert user:", error);
+    console.error("[Database] Failed to upsert user:", databaseErrorDetails(error));
     throw error;
   }
 }
