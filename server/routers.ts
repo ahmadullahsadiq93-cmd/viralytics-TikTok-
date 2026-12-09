@@ -49,7 +49,12 @@ export const appRouter = router({
   subscription: router({
     me: protectedProcedure.query(async ({ ctx }) => {
       const now = new Date();
-      const plan = ctx.user.plan ?? "free";
+      const planLimits = {
+        free: { trackedVideos: 5, historyDays: 7 },
+        pro: { trackedVideos: 50, historyDays: 90 },
+        business: { trackedVideos: 200, historyDays: 365 },
+      } as const;
+      const plan = (ctx.user.plan ?? "free") as keyof typeof planLimits;
       const trialEndsAt = ctx.user.trialEndsAt ?? new Date(ctx.user.createdAt.getTime() + 15 * 24 * 60 * 60 * 1000);
       const paidActive = plan !== "free" && hasAnalyticsAccess(ctx.user, now);
       const trialExpired = plan === "free" && trialEndsAt.getTime() <= now.getTime();
@@ -64,7 +69,7 @@ export const appRouter = router({
         subscriptionExpired: plan !== "free" && !paidActive,
         trialDaysRemaining: trialExpired ? 0 : Math.ceil(millisecondsRemaining / (24 * 60 * 60 * 1000)),
         analyticsEnabled: hasAnalyticsAccess(ctx.user, now),
-        limits: { free: { trackedVideos: 5, historyDays: 7 }, pro: { trackedVideos: 50, historyDays: 90 }, business: { trackedVideos: 200, historyDays: 365 } }[plan],
+        limits: planLimits[plan],
       };
     }),
     requestUpgrade: protectedProcedure.mutation(async ({ ctx }) => {
