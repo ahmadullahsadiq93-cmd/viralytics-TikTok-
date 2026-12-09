@@ -1,5 +1,6 @@
 import type { Express } from "express";
-import { sdk, type AuthenticatedUser } from "./sdk";
+import type { Request } from "express";
+import { getSessionUser } from "./context";
 import { isOwnerUser } from "./owner";
 
 const WORKSPACE_PATHS = [
@@ -15,17 +16,11 @@ const WORKSPACE_PATHS = [
   "/pricing",
 ];
 
-type AuthRequest = Parameters<typeof sdk.authenticateRequest>[0];
-
-async function authenticatedUser(req: AuthRequest): Promise<AuthenticatedUser | null> {
-  try {
-    return await sdk.authenticateRequest(req);
-  } catch {
-    return null;
-  }
+async function authenticatedUser(req: Request) {
+  return getSessionUser(req);
 }
 
-async function hasValidSession(req: AuthRequest) {
+async function hasValidSession(req: Request) {
   return Boolean(await authenticatedUser(req));
 }
 

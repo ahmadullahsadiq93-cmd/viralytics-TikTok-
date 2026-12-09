@@ -2,8 +2,10 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { Express, Request, Response } from "express";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { getDb, upsertUser } from "../db";
+import { getUserByOpenId } from "../db";
 import { getSessionCookieOptions } from "./cookies";
-import { sdk } from "./sdk";
+import jwt from "jsonwebtoken";
+import { ENV } from "./env";
 
 const STATE_COOKIE = "viralytics_google_oauth_state";
 const STATE_TTL_SECONDS = 10 * 60;
@@ -109,10 +111,14 @@ export function registerGoogleAuthRoutes(app: Express) {
         loginMethod: "google",
         lastSignedIn: new Date(),
       });
-      const sessionToken = await sdk.createSessionToken(openId, {
-        name: displayName,
-        expiresInMs: ONE_YEAR_MS,
-      });
+      const user = await getUserByOpenId(openId);
+      if (!user) throw new Error("Google user was not found after provisioning");
+      if (!ENV.cookieSecret) throw new Error("MANUS_JWT_SECRET is not configured");
+      const sessionToken = jwt.sign(
+        { id: user.id, openId: user.openId, email: user.email, name: user.name },
+        ENV.cookieSecret,
+        { expiresIn: Math.floor(ONE_YEAR_MS / 1000) },
+      );
 
       res.cookie(COOKIE_NAME, sessionToken, {
         ...getSessionCookieOptions(req),

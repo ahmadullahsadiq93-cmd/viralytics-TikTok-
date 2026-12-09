@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db";
 import { tiktokConnections } from "../../drizzle/schema";
 import { ENV } from "./env";
-import { sdk } from "./sdk";
+import { getSessionUser } from "./context";
 export const TIKTOK_STATE_COOKIE = "viralytics_tiktok_oauth_state";
 const TIKTOK_AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/";
 const TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/";
@@ -213,7 +213,11 @@ export async function disconnectTikTok(userId: number) {
 export function registerTikTokOAuthRoutes(app: Express) {
   app.get("/api/tiktok/oauth/start", async (req: Request, res: Response) => {
     try {
-      await sdk.authenticateRequest(req);
+      const user = await getSessionUser(req);
+      if (!user) {
+        res.status(401).json({ error: "Please sign in before connecting TikTok." });
+        return;
+      }
       requireTikTokConfig();
       const state = randomBytes(32).toString("base64url");
       res.cookie(TIKTOK_STATE_COOKIE, state, stateCookieOptions());
@@ -251,9 +255,8 @@ export function registerTikTokOAuthRoutes(app: Express) {
       return;
     }
     try {
-      // Use the same verified app session created at Google login. The legacy
-      // viralytics_session cookie and dummy user ID are not valid app identity.
-      const user = await sdk.authenticateRequest(req);
+      const user = await getSessionUser(req);
+      if (!user) throw new Error("Please sign in before completing TikTok authorization.");
       const token = await exchangeCode(code);
       if (!token.scope.split(",").includes("video.list")) throw new Error("TikTok did not grant the required video.list scope.");
       const profile = await callTikTok<UserInfoResponse>(token.access_token, "/user/info/?fields=open_id,display_name,avatar_url");

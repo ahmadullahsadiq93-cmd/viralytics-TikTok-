@@ -4,6 +4,8 @@ import type { Express, Request, Response } from "express";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk } from "./sdk";
+import jwt from "jsonwebtoken";
+import { ENV } from "./env";
 
 function getQueryParam(req: Request, key: string): string | undefined {
   const value = req.query[key];
@@ -48,10 +50,14 @@ export function registerOAuthRoutes(app: Express) {
         lastSignedIn: new Date(),
       });
 
-      const sessionToken = await sdk.createSessionToken(userInfo.openId, {
-        name: userInfo.name || "",
-        expiresInMs: ONE_YEAR_MS,
-      });
+      const user = await db.getUserByOpenId(userInfo.openId);
+      if (!user) throw new Error("OAuth user was not found after provisioning");
+      if (!ENV.cookieSecret) throw new Error("MANUS_JWT_SECRET is not configured");
+      const sessionToken = jwt.sign(
+        { id: user.id, openId: user.openId, email: user.email, name: user.name },
+        ENV.cookieSecret,
+        { expiresIn: Math.floor(ONE_YEAR_MS / 1000) },
+      );
 
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
