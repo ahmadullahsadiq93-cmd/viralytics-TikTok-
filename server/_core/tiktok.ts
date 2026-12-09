@@ -23,7 +23,7 @@ type TokenResponse = {
 };
 
 type UserInfoResponse = {
-  data?: { user?: { open_id?: string; display_name?: string; avatar_url?: string } };
+  data?: { user?: { open_id?: string; display_name?: string; avatar_url?: string; follower_count?: number } };
   error?: { code?: string; message?: string; log_id?: string };
 };
 
@@ -187,7 +187,7 @@ export async function getTikTokProfile(userId: number) {
 
 export async function getTikTokVideos(userId: number, cursor?: number) {
   const { accessToken } = await getValidTikTokAccessToken(userId);
-  const body = await callTikTok<VideoListResponse>(accessToken, "/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,create_time,view_count,like_count,comment_count,share_count", {
+  const body = await callTikTok<VideoListResponse>(accessToken, "/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,like_count,comment_count,share_count,view_count", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ max_count: 20, ...(cursor === undefined ? {} : { cursor }) }),

@@ -60,6 +60,14 @@ import {
 import { startLogin } from "./const";
 import { useAuth } from "./_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "./components/ui/dropdown-menu";
 import { BestTimeToPost, PostingReminderRunner } from "./components/BestTimeToPost";
 import ShareViralyticsModal from "./components/ShareViralyticsModal";
 
@@ -179,6 +187,7 @@ type TikTokProfile = {
   open_id?: string;
   display_name?: string;
   avatar_url?: string;
+  follower_count?: number;
 };
 type TikTokVideo = {
   id?: string;
@@ -252,15 +261,33 @@ function formatCsv(liveVideos: TikTokVideo[], connected: boolean) {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+function formatMetricValue(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
+
+function sumVideoMetric(videos: TikTokVideo[], key: "view_count" | "like_count" | "comment_count") {
+  return videos.reduce((total, video) => total + (typeof video[key] === "number" ? video[key]! : 0), 0);
+}
+
 function App() {
   const [location, navigate] = useLocation();
   const auth = useAuth();
+  const utils = trpc.useUtils();
   const subscription = trpc.subscription.me.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const tiktokStatus = trpc.tiktok.status.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const canLoadLiveAnalytics = auth.isAuthenticated && tiktokStatus.data?.connected === true && subscription.data?.analyticsEnabled === true;
   const liveProfile = trpc.analytics.profile.useQuery(undefined, { enabled: canLoadLiveAnalytics, retry: false });
   const liveVideos = trpc.analytics.videos.useQuery(undefined, { enabled: canLoadLiveAnalytics, retry: false });
   const postingVideos = (liveVideos.data?.videos ?? []) as TikTokVideo[];
+  const tiktokConnected = tiktokStatus.data?.connected === true;
+  const liveMetricValues = useMemo(() => ({
+    views: formatMetricValue(sumVideoMetric(postingVideos, "view_count")),
+    likes: formatMetricValue(sumVideoMetric(postingVideos, "like_count")),
+    comments: formatMetricValue(sumVideoMetric(postingVideos, "comment_count")),
+    followers: formatMetricValue(typeof (liveProfile.data as TikTokProfile | undefined)?.follower_count === "number" ? (liveProfile.data as TikTokProfile).follower_count! : 0),
+  }), [liveProfile.data, postingVideos]);
   const localTimezone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
   const liveVideosState: LiveDataState = !auth.isAuthenticated || tiktokStatus.isSuccess && !tiktokStatus.data?.connected
     ? "disconnected"
@@ -295,6 +322,15 @@ function App() {
   const [search, setSearch] = useState("");
   const [range, setRange] = useState("Last 7 days");
   const [mobileNav, setMobileNav] = useState(false);
+
+  useEffect(() => {
+    if (!auth.isAuthenticated || new URLSearchParams(window.location.search).get("tiktok") !== "connected") return;
+    void Promise.all([
+      utils.tiktok.status.invalidate(),
+      utils.analytics.profile.invalidate(),
+      utils.analytics.videos.invalidate(),
+    ]).then(() => window.history.replaceState({}, document.title, window.location.pathname));
+  }, [auth.isAuthenticated, utils]);
   const page: Page =
     navItems.find(n => n.path === location)?.id ??
     (location === "/settings"
@@ -504,13 +540,27 @@ function App() {
               <Bell size={18} />
               <i />
             </button>
-            <button className="avatar-button" onClick={signin}>
-              AS
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="avatar-button" aria-label="Open profile menu">
+                  {(auth.user?.name || auth.user?.email || "U").slice(0, 2).toUpperCase()}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="profile-dropdown">
+                <DropdownMenuLabel>
+                  <div>{auth.user?.name || "Creator account"}</div>
+                  <small>{auth.user?.email || ""}</small>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void auth.logout()}>
+                  <LogOut size={15} /> Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
         <div className="content-wrap">
-          <div className="demo-notice">
+          {!tiktokConnected && <div className="demo-notice">
             <Info size={15} />
             <span>
               <b>Preview workspace</b> — figures shown are illustrative, not
@@ -519,7 +569,7 @@ function App() {
             <button onClick={() => setConnectOpen(true)}>
               Connect TikTok <ArrowRight size={14} />
             </button>
-          </div>
+          </div>}
           {auth.isAuthenticated && subscription.isSuccess && !subscription.data.analyticsEnabled && ["overview", "videos", "insights", "best-time"].includes(page) ? (
             <TrialExpiredPage onUpgrade={() => go("/pricing")} />
           ) : <>
@@ -534,6 +584,8 @@ function App() {
               foundVideos={foundVideos}
               liveProfile={liveProfile.data as TikTokProfile | null | undefined}
               liveVideos={(liveVideos.data?.videos ?? []) as TikTokVideo[]}
+              tiktokConnected={tiktokConnected}
+              liveMetricValues={liveMetricValues}
               liveVideosState={liveVideosState}
               liveProfileState={liveProfileState}
             />
@@ -642,6 +694,8 @@ function Overview({
   foundVideos,
   liveProfile,
   liveVideos,
+  tiktokConnected,
+  liveMetricValues,
   liveVideosState,
   liveProfileState,
 }: {
@@ -654,9 +708,21 @@ function Overview({
   foundVideos: typeof videos;
   liveProfile?: TikTokProfile | null;
   liveVideos: TikTokVideo[];
+  tiktokConnected: boolean;
+  liveMetricValues: { views: string; likes: string; comments: string; followers: string };
   liveVideosState: LiveDataState;
   liveProfileState: LiveDataState;
 }) {
+  const overviewChartData = tiktokConnected
+    ? [...liveVideos]
+        .sort((a, b) => (a.create_time ?? 0) - (b.create_time ?? 0))
+        .map(video => ({
+          day: video.create_time ? new Date(video.create_time * 1000).toLocaleDateString("en-US", { weekday: "short" }) : "—",
+          views: typeof video.view_count === "number" && video.view_count > 0 ? video.view_count : 0,
+        }))
+    : chartData;
+  const totalChartViews = overviewChartData.reduce((total, point) => total + point.views, 0);
+
   return (
     <>
       <section className="page-heading">
@@ -683,9 +749,9 @@ function Overview({
             <option>Last 90 days</option>
           </select>
           <button className="button-outline" onClick={onShare}><Share2 size={15} /> Share Viralytics</button>
-          <button className="button-primary" onClick={onConnect}>
+          {!tiktokConnected && <button className="button-primary" onClick={onConnect}>
             <Link2 size={16} /> Connect TikTok
-          </button>
+          </button>}
         </div>
       </section>
       <section className="metric-grid">
@@ -702,16 +768,18 @@ function Overview({
                 <MoreHorizontal size={18} />
               </button>
             </div>
-            <div className="metric-label">{m.label} <span className="sample-chip">SAMPLE</span></div>
+            <div className="metric-label">{m.label} {!tiktokConnected && <span className="sample-chip">SAMPLE</span>}</div>
             <div className="metric-value-row">
-              <strong>{m.value}</strong>
-              <MiniChart
+              <strong>{tiktokConnected ? [liveMetricValues.views, liveMetricValues.likes, liveMetricValues.comments, liveMetricValues.followers][i] : m.value}</strong>
+              {!tiktokConnected && <MiniChart
                 values={m.values}
                 color={i === 1 ? "#ef8e9d" : i === 2 ? "#4ebf9e" : "#7b6cf6"}
-              />
+              />}
             </div>
             <div className="metric-foot">
-              {m.up ? (
+              {tiktokConnected ? (
+                <span className="muted-link">Authorized TikTok data</span>
+              ) : m.up ? (
                 <span className="positive">
                   <ArrowUpRight size={14} />
                   {m.change}
@@ -760,12 +828,12 @@ function Overview({
           </div>
           <div className="chart-legend">
             <span className="legend-swatch" />
-            Video views <span className="sample-chip">SAMPLE</span>
+            Video views {!tiktokConnected && <span className="sample-chip">SAMPLE</span>}
           </div>
           <div className="main-chart">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
-                data={chartData}
+                data={overviewChartData}
                 margin={{ top: 10, right: 8, left: -14, bottom: 0 }}
               >
                 <defs>
@@ -804,7 +872,7 @@ function Overview({
                   }}
                   formatter={(value: number) => [
                     `${value.toLocaleString()} views`,
-                    "Sample views",
+                    tiktokConnected ? "TikTok views" : "Sample views",
                   ]}
                 />
                 <Area
@@ -826,7 +894,7 @@ function Overview({
           <div className="chart-bottom">
             <span>Nov 30 — Dec 6</span>
             <span className="chart-total">
-              <b>24.3K</b> sample views
+              <b>{tiktokConnected ? formatMetricValue(totalChartViews) : "24.3K"}</b> {tiktokConnected ? "TikTok views" : "sample views"}
             </span>
           </div>
         </article>
@@ -836,9 +904,9 @@ function Overview({
               <h2>Audience snapshot</h2>
               <p>Coming into focus</p>
             </div>
-            <span className="mini-status">
+            {!tiktokConnected && <span className="mini-status">
               <span /> SAMPLE
-            </span>
+            </span>}
           </div>
             <div className="audience-empty">
             <div className="audience-illustration">
