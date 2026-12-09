@@ -185,9 +185,16 @@ const metrics = [
 ];
 type TikTokProfile = {
   open_id?: string;
+  union_id?: string;
   display_name?: string;
   avatar_url?: string;
+  bio_description?: string;
+  profile_deep_link?: string;
+  is_verified?: boolean;
   follower_count?: number;
+  following_count?: number;
+  likes_count?: number;
+  video_count?: number;
 };
 type TikTokVideo = {
   id?: string;
@@ -275,11 +282,13 @@ function App() {
   const [location, navigate] = useLocation();
   const auth = useAuth();
   const utils = trpc.useUtils();
+  const [range, setRange] = useState("Last 7 days");
+  const rangeDays: 7 | 30 | 90 = range === "Last 30 days" ? 30 : range === "Last 90 days" ? 90 : 7;
   const subscription = trpc.subscription.me.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const tiktokStatus = trpc.tiktok.status.useQuery(undefined, { enabled: auth.isAuthenticated, retry: false });
   const canLoadLiveAnalytics = auth.isAuthenticated && tiktokStatus.data?.connected === true && subscription.data?.analyticsEnabled === true;
   const liveProfile = trpc.analytics.profile.useQuery(undefined, { enabled: canLoadLiveAnalytics, retry: false });
-  const liveVideos = trpc.analytics.videos.useQuery(undefined, { enabled: canLoadLiveAnalytics, retry: false });
+  const liveVideos = trpc.analytics.videos.useQuery({ days: rangeDays }, { enabled: canLoadLiveAnalytics, retry: false });
   const postingVideos = (liveVideos.data?.videos ?? []) as TikTokVideo[];
   const tiktokConnected = tiktokStatus.data?.connected === true;
   const liveMetricValues = useMemo(() => ({
@@ -320,7 +329,6 @@ function App() {
   const [connectOpen, setConnectOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [range, setRange] = useState("Last 7 days");
   const [mobileNav, setMobileNav] = useState(false);
 
   useEffect(() => {
@@ -434,7 +442,7 @@ function App() {
             >
               <Icon size={18} />
               <span>{label}</span>
-              {id === "videos" && <span className="nav-count">4</span>}
+              {id === "videos" && <span className="nav-count">{tiktokConnected ? postingVideos.length : 0}</span>}
             </button>
           ))}
         </nav>
@@ -470,9 +478,9 @@ function App() {
           </div>
           <b>Make every post count</b>
           <p>Bring your TikTok data together and spot what resonates.</p>
-          <button onClick={() => setConnectOpen(true)}>
+          {!tiktokConnected && <button onClick={() => setConnectOpen(true)}>
             Connect your account <ArrowRight size={14} />
-          </button>
+          </button>}
         </div>
         <button className="sidebar-help" onClick={() => setConnectOpen(true)}>
           <CircleHelp size={17} /> Help & setup guide
@@ -595,6 +603,7 @@ function App() {
               foundVideos={foundVideos}
               onExport={() => formatCsv((liveVideos.data?.videos ?? []) as TikTokVideo[], tiktokStatus.data?.connected === true)}
               onConnect={() => setConnectOpen(true)}
+              tiktokConnected={tiktokConnected}
               search={search}
               setSearch={setSearch}
               liveVideos={(liveVideos.data?.videos ?? []) as TikTokVideo[]}
@@ -606,12 +615,13 @@ function App() {
               range={range}
               setRange={setRange}
               onConnect={() => setConnectOpen(true)}
+              tiktokConnected={tiktokConnected}
               onBestTime={() => go("/best-time")}
             />
           )}
           {page === "best-time" && <BestTimeToPost videos={postingVideos} state={liveVideosState} userId={auth.user?.id} />}
           {page === "creator" && (
-            <CreatorPage onConnect={() => setConnectOpen(true)} liveProfile={liveProfile.data as TikTokProfile | null | undefined} liveProfileState={liveProfileState} />
+            <CreatorPage onConnect={() => setConnectOpen(true)} tiktokConnected={tiktokConnected} liveProfile={liveProfile.data as TikTokProfile | null | undefined} liveProfileState={liveProfileState} />
           )}
           {page === "settings" && (
             <SettingsPage
@@ -1038,6 +1048,7 @@ function VideosPage({
   foundVideos,
   onExport,
   onConnect,
+  tiktokConnected,
   search,
   setSearch,
   liveVideos,
@@ -1046,6 +1057,7 @@ function VideosPage({
   foundVideos: typeof videos;
   onExport: () => void;
   onConnect: () => void;
+  tiktokConnected: boolean;
   search: string;
   setSearch: (v: string) => void;
   liveVideos: TikTokVideo[];
@@ -1069,9 +1081,9 @@ function VideosPage({
           <button className="button-outline" onClick={onExport}>
             <Download size={15} /> Export CSV
           </button>
-          <button className="button-primary" onClick={onConnect}>
+          {!tiktokConnected && <button className="button-primary" onClick={onConnect}>
             <Link2 size={16} /> Connect TikTok
-          </button>
+          </button>}
         </div>
       </section>
       <div className="page-kpi-strip">
@@ -1114,7 +1126,7 @@ function VideosPage({
           <Info size={13} /> {liveVideosState === "live" ? "TikTok only shares data included in approved scopes; unavailable metrics are intentionally not estimated." : "Only rows marked PREVIEW ONLY are illustrative and are never exported as account data."}
         </div>
       </section>
-      <section className="soft-callout">
+      {!tiktokConnected && <section className="soft-callout">
         <span className="callout-icon">
           <LockKeyhole size={17} />
         </span>
@@ -1128,7 +1140,7 @@ function VideosPage({
         <button onClick={onConnect}>
           Connection setup <ArrowRight size={14} />
         </button>
-      </section>
+      </section>}
     </>
   );
 }
@@ -1136,11 +1148,13 @@ function InsightsPage({
   range,
   setRange,
   onConnect,
+  tiktokConnected,
   onBestTime,
 }: {
   range: string;
   setRange: (v: string) => void;
   onConnect: () => void;
+  tiktokConnected: boolean;
   onBestTime: () => void;
 }) {
   const prompts = [
@@ -1174,9 +1188,9 @@ function InsightsPage({
             <option>Last 90 days</option>
           </select>
           <button className="button-outline" onClick={onBestTime}><Clock3 size={15} /> Best time to post</button>
-          <button className="button-primary" onClick={onConnect}>
+          {!tiktokConnected && <button className="button-primary" onClick={onConnect}>
             <Link2 size={16} /> Connect TikTok
-          </button>
+          </button>}
         </div>
       </section>
       <section className="insight-stat-row">
@@ -1287,24 +1301,22 @@ function InsightsPage({
     </>
   );
 }
-function CreatorPage({ onConnect, liveProfile, liveProfileState }: { onConnect: () => void; liveProfile?: TikTokProfile | null; liveProfileState: LiveDataState }) {
+function CreatorPage({ onConnect, tiktokConnected, liveProfile, liveProfileState }: { onConnect: () => void; tiktokConnected: boolean; liveProfile?: TikTokProfile | null; liveProfileState: LiveDataState }) {
+  const connectedProfile = liveProfileState === "live" && !!liveProfile;
+  const statValue = (value: number | undefined) => connectedProfile ? formatMetricValue(typeof value === "number" ? value : 0) : "0";
+  const profileUrl = liveProfile?.profile_deep_link || "https://www.tiktok.com/";
+
   return (
     <>
       <section className="page-heading">
         <div>
-          <div className="eyebrow">
-            <span className="eyebrow-dot" /> YOUR CREATOR SPACE
-          </div>
-          <h1>
-            Make it <span>yours.</span>
-          </h1>
-          <p className="heading-sub">
-            A place for your TikTok profile and creator snapshot.
-          </p>
+          <div className="eyebrow"><span className="eyebrow-dot" /> YOUR CREATOR SPACE</div>
+          <h1>Make it <span>yours.</span></h1>
+          <p className="heading-sub">Your TikTok identity, profile details, and creator snapshot in one place.</p>
         </div>
-        <button className="button-primary" onClick={onConnect}>
+        {!tiktokConnected && <button className="button-primary" onClick={onConnect}>
           <Link2 size={16} /> Connect TikTok
-        </button>
+        </button>}
       </section>
       <section className="creator-hero panel">
         <div className="creator-cover">
@@ -1315,73 +1327,38 @@ function CreatorPage({ onConnect, liveProfile, liveProfileState }: { onConnect: 
         </div>
         <div className="creator-body">
           <div className="creator-avatar">
-            A<span className="avatar-online" />
+            {liveProfile?.avatar_url ? <img src={liveProfile.avatar_url} alt={`${liveProfile.display_name || "TikTok"} avatar`} /> : <UserRound size={34} />}
+            {connectedProfile && <span className="avatar-online" />}
           </div>
-              <div className="creator-profile-text">
-            <span className="sample-chip">{liveProfileState === "live" ? "LIVE TIKTOK PROFILE" : "NO LIVE PROFILE"}</span>
-            {liveProfileState === "live" ? <>
-              <h2>{liveProfile?.display_name || "TikTok creator profile"}</h2>
-              <p>Profile information from your authorized TikTok account.</p>
+          <div className="creator-profile-text">
+            <span className="sample-chip">{connectedProfile ? "LIVE TIKTOK PROFILE" : "NO LIVE PROFILE"}</span>
+            {connectedProfile ? <>
+              <h2>{liveProfile.display_name || "TikTok creator"} {liveProfile.is_verified && <CheckCircle2 size={18} className="profile-verified" aria-label="Verified TikTok account" />}</h2>
+              <p>{liveProfile.bio_description || "No bio has been added to this TikTok profile."}</p>
             </> : <TikTokDataState state={liveProfileState} kind="profile" onConnect={onConnect} />}
           </div>
-          <a
-            className="button-outline profile-link"
-            href={liveProfile?.open_id ? "https://www.tiktok.com/" : "https://www.tiktok.com/@afghan_1111111111"}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <img
-              src="/tiktok-mark.png"
-              alt=""
-              className="profile-tiktok-mark"
-            />{" "}
-            Open on TikTok <ExternalLink size={14} />
+          <a className="button-outline profile-link" href={profileUrl} target="_blank" rel="noreferrer">
+            <img src="/tiktok-mark.png" alt="" className="profile-tiktok-mark" /> Open on TikTok <ExternalLink size={14} />
           </a>
         </div>
         <div className="creator-stats">
-              <div>
-            <small>FOLLOWERS</small>
-            <b>{liveProfile ? "Not provided by current scope" : "Connect to view"}</b>
-          </div>
-          <div>
-            <small>FOLLOWING</small>
-            <b>{liveProfile ? "Not provided by current scope" : "Connect to view"}</b>
-          </div>
-          <div>
-            <small>LIKES</small>
-            <b>{liveProfile ? "Not provided by current scope" : "Connect to view"}</b>
-          </div>
-          <div>
-            <small>RECENT VIDEOS</small>
-            <b>{liveProfile ? "Available on Videos page" : "Connect to view"}</b>
-          </div>
+          <div><small>FOLLOWERS</small><b>{statValue(liveProfile?.follower_count)}</b><span>Audience size</span></div>
+          <div><small>FOLLOWING</small><b>{statValue(liveProfile?.following_count)}</b><span>Accounts followed</span></div>
+          <div><small>TOTAL LIKES</small><b>{statValue(liveProfile?.likes_count)}</b><span>Lifetime likes</span></div>
+          <div><small>TOTAL VIDEOS</small><b>{statValue(liveProfile?.video_count)}</b><span>Published videos</span></div>
         </div>
       </section>
       <section className="creator-footnote">
-        <span className="metric-icon yellow">
-          <Info size={17} />
-        </span>
+        <span className="metric-icon yellow"><Info size={17} /></span>
         <div>
-          <b>Following is always your choice.</b>
-          <p>
-            {liveProfile ? "TikTok profile fields are shown only when returned by the approved Display API scope. This app does not estimate missing metrics." : "This page opens the creator's TikTok profile. Follow them inside TikTok if you choose — this app never follows accounts automatically."}
-          </p>
+          <b>Profile data comes directly from TikTok.</b>
+          <p>{connectedProfile ? "These details are returned by the approved TikTok Display API scopes. Missing fields show 0 instead of estimates." : "Connect TikTok to load your profile details from the official authorization flow."}</p>
         </div>
       </section>
       <section className="soft-callout">
-        <span className="callout-icon">
-          <ShieldCheck size={17} />
-        </span>
-        <div>
-          <b>Official connection, no password sharing.</b>
-          <p>
-            When enabled, account authorization takes place directly through
-            TikTok's official OAuth flow.
-          </p>
-        </div>
-        <button onClick={onConnect}>
-          See setup details <ArrowRight size={14} />
-        </button>
+        <span className="callout-icon"><ShieldCheck size={17} /></span>
+        <div><b>Official connection, no password sharing.</b><p>Account authorization takes place directly through TikTok's official OAuth flow.</p></div>
+        {!tiktokConnected && <button onClick={onConnect}>See setup details <ArrowRight size={14} /></button>}
       </section>
     </>
   );

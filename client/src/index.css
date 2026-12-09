@@ -1342,6 +1342,12 @@ a {
   font: 700 23px "Plus Jakarta Sans";
   box-shadow: 0 2px 8px #30234518;
 }
+.creator-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .avatar-online {
   position: absolute;
   right: 0;
@@ -1361,7 +1367,11 @@ a {
   font: 700 17px "Plus Jakarta Sans";
   margin: 5px 0 3px;
   letter-spacing: -0.4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
+.profile-verified { color: #6f62df; flex: none; }
 .creator-profile-text p {
   font-size: 10px;
   color: #9c99a6;
@@ -1375,6 +1385,7 @@ a {
   padding: 14px 21px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  background: linear-gradient(180deg, #fff, #fcfbff);
 }
 .creator-stats > div {
   display: flex;
@@ -1395,9 +1406,11 @@ a {
   color: #a19eaa;
 }
 .creator-stats b {
-  font-size: 10px;
+  font: 700 17px "Plus Jakarta Sans";
+  letter-spacing: -0.3px;
   color: #5d5a68;
 }
+.creator-stats span { color: #aaa7b1; font-size: 8px; }
 .creator-footnote {
   display: flex;
   align-items: flex-start;

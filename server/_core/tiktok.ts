@@ -10,7 +10,7 @@ const TIKTOK_AUTHORIZE_URL = "https://www.tiktok.com/v2/auth/authorize/";
 const TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/";
 const TIKTOK_REVOKE_URL = "https://open.tiktokapis.com/v2/oauth/revoke/";
 const TIKTOK_API_URL = "https://open.tiktokapis.com/v2";
-const TIKTOK_SCOPES = ["user.info.basic", "video.list"] as const;
+const TIKTOK_SCOPES = ["user.info.basic", "user.info.profile", "user.info.stats", "video.list"] as const;
 const ACCESS_TOKEN_REFRESH_WINDOW_MS = 5 * 60 * 1000;
 
 type TokenResponse = {
@@ -23,7 +23,19 @@ type TokenResponse = {
 };
 
 type UserInfoResponse = {
-  data?: { user?: { open_id?: string; display_name?: string; avatar_url?: string; follower_count?: number } };
+  data?: { user?: {
+    open_id?: string;
+    union_id?: string;
+    avatar_url?: string;
+    display_name?: string;
+    bio_description?: string;
+    profile_deep_link?: string;
+    is_verified?: boolean;
+    follower_count?: number;
+    following_count?: number;
+    likes_count?: number;
+    video_count?: number;
+  } };
   error?: { code?: string; message?: string; log_id?: string };
 };
 
@@ -181,18 +193,20 @@ export async function getValidTikTokAccessToken(userId: number) {
 
 export async function getTikTokProfile(userId: number) {
   const { accessToken } = await getValidTikTokAccessToken(userId);
-  const body = await callTikTok<UserInfoResponse>(accessToken, "/user/info/?fields=open_id,display_name,avatar_url");
+  const body = await callTikTok<UserInfoResponse>(accessToken, "/user/info/?fields=open_id,union_id,avatar_url,display_name,bio_description,profile_deep_link,is_verified,follower_count,following_count,likes_count,video_count");
   return body.data?.user ?? null;
 }
 
-export async function getTikTokVideos(userId: number, cursor?: number) {
+export async function getTikTokVideos(userId: number, cursor?: number, days = 7) {
   const { accessToken } = await getValidTikTokAccessToken(userId);
-  const body = await callTikTok<VideoListResponse>(accessToken, "/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,like_count,comment_count,share_count,view_count", {
+  const body = await callTikTok<VideoListResponse>(accessToken, "/video/list/?fields=id,title,video_description,duration,cover_image_url,share_url,embed_link,like_count,comment_count,share_count,view_count,create_time", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ max_count: 20, ...(cursor === undefined ? {} : { cursor }) }),
   });
-  return body.data ?? { videos: [], has_more: false, cursor: 0 };
+  const cutoff = Math.floor((Date.now() - days * 24 * 60 * 60 * 1000) / 1000);
+  const data = body.data ?? { videos: [], has_more: false, cursor: 0 };
+  return { ...data, videos: (data.videos ?? []).filter(video => typeof video.create_time !== "number" || video.create_time >= cutoff) };
 }
 
 export async function disconnectTikTok(userId: number) {

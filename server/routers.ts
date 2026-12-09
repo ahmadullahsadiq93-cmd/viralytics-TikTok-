@@ -97,9 +97,9 @@ export const appRouter = router({
         throw new TRPCError({ code: "BAD_GATEWAY", message: error instanceof Error ? error.message : "TikTok profile request failed." });
       }
     }),
-    videos: analyticsProcedure.input(z.object({ cursor: z.number().int().nonnegative().optional() }).optional()).query(async ({ ctx, input }) => {
+    videos: analyticsProcedure.input(z.object({ cursor: z.number().int().nonnegative().optional(), days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(7) }).optional()).query(async ({ ctx, input }) => {
       try {
-        return await getTikTokVideos(ctx.user.id, input?.cursor);
+        return await getTikTokVideos(ctx.user.id, input?.cursor, input?.days ?? 7);
       } catch (error) {
         throw new TRPCError({ code: "BAD_GATEWAY", message: error instanceof Error ? error.message : "TikTok video request failed." });
       }
